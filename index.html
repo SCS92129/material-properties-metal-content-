@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>铁碳相图材料特性计算器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen flex flex-col justify-between font-sans antialiased">
+
+    <header class="bg-gray-800 border-b border-gray-700 p-5 shadow-xl">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <h1 class="text-2xl font-black bg-clip-text text-transparent bg-gradient-to-r from-orange-400 to-amber-300 tracking-wide">
+                Fe-C Phase Diagram Calculator
+            </h1>
+            <span class="bg-orange-500/10 text-orange-400 text-xs px-3 py-1.5 rounded-full border border-orange-500/20 font-bold tracking-wider">
+                铁碳平衡图基础 (含碳量 &lt; 6.67%)
+            </span>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 flex-grow w-full">
+        
+        <div class="lg:col-span-4 bg-gray-800 rounded-2xl p-6 border border-gray-700 shadow-2xl flex flex-col justify-between">
+            <div>
+                <h2 class="text-xl font-bold mb-6 text-gray-200 flex items-center gap-2">
+                    <span class="w-2 h-5 bg-orange-500 rounded-full"></span> 输入初始参数
+                </h2>
+                
+                <div class="mb-8">
+                    <div class="flex justify-between items-center mb-2">
+                        <label class="text-sm font-semibold text-gray-400">初始碳含量 \(C_0\) (%)</label>
+                        <input type="number" id="c0_num" min="0" max="6.67" step="0.01" value="0.45" 
+                               class="w-24 bg-gray-700 border border-gray-600 rounded px-2 py-1 text-center font-mono text-orange-400 font-bold focus:outline-none focus:border-orange-500">
+                    </div>
+                    <input type="range" id="c0_slide" min="0" max="6.67" step="0.001" value="0.45" class="w-full accent-orange-500 cursor-pointer">
+                    <div class="flex justify-between text-[11px] text-gray-500 mt-1.5 font-mono">
+                        <span>0% (纯铁)</span>
+                        <span>0.77% (共析点)</span>
+                        <span>2.11% (钢/铁界)</span>
+                        <span>4.3% (共晶点)</span>
+                        <span>6.67%</span>
+                    </div>
+                </div>
+
+                <div class="mb-6">
+                    <div class="flex justify-between items-center mb-2">
+                        <label class="text-sm font-semibold text-gray-400">当前温度 \(T\) (°C)</label>
+                        <input type="number" id="t_num" min="0" max="1600" step="5" value="750" 
+                               class="w-24 bg-gray-700 border border-gray-600 rounded px-2 py-1 text-center font-mono text-orange-400 font-bold focus:outline-none focus:border-orange-500">
+                    </div>
+                    <input type="range" id="t_slide" min="0" max="1600" step="1" value="750" class="w-full accent-orange-500 cursor-pointer">
+                    <div class="flex justify-between text-[11px] text-gray-500 mt-1.5 font-mono">
+                        <span>0°C</span>
+                        <span>727°C (\(A_1\))</span>
+                        <span>912°C (\(A_3\))</span>
+                        <span>1148°C</span>
+                        <span>1600°C</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-gray-900/60 p-4 rounded-xl border border-gray-700/50 text-xs text-gray-400 leading-relaxed mt-6">
+                <p class="font-bold text-gray-300 mb-1">💡 Vibe Coding 智能解算：</p>
+                本工具已将铁碳平衡图曲线数学分段解构。拖动左侧滑块，右侧将自动通过<b>杠杆定律</b>求解各相成分比例，并预测退火态钢的宏观力学强度。
+            </div>
+        </div>
+
+        <div class="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+            
+            <div class="bg-gray-800 rounded-2xl p-6 border border-gray-700 shadow-2xl flex flex-col justify-between">
+                <div>
+                    <span class="text-xs font-bold tracking-wider uppercase text-blue-400">01 / PHASE REGION</span>
+                    <h3 class="text-lg font-bold text-gray-300 mt-1">所在相区及属性</h3>
+                </div>
+                <div class="my-6">
+                    <div id="phase_name" class="text-3xl font-black text-white mb-2">加载中...</div>
+                    <div id="phase_desc" class="text-sm text-gray-400 font-medium">加载中...</div>
+                </div>
+                <div class="border-t border-gray-700 pt-3 text-xs text-gray-500 font-mono flex justify-between">
+                    <span>当前坐标状态:</span>
+                    <span id="coord_lbl" class="text-gray-300 font-bold">C: --%, T: --°C</span>
+                </div>
+            </div>
+
+            <div class="bg-gray-800 rounded-2xl p-6 border border-gray-700 shadow-2xl flex flex-col justify-between">
+                <div>
+                    <span class="text-xs font-bold tracking-wider uppercase text-purple-400">02 / COMPOSITIONS</span>
+                    <h3 class="text-lg font-bold text-gray-300 mt-1">该区域位置的金属成分</h3>
+                </div>
+                <div class="my-4 space-y-2.5 font-mono" id="comp_list">
+                    </div>
+                <div class="border-t border-gray-700 pt-3 text-xs text-gray-500 leading-tight">
+                    注：单相区成分为初始成分 \(C_0\)；两相区则显示对应温度下的边界极限固溶度。
+                </div>
+            </div>
+
+            <div class="bg-gray-800 rounded-2xl p-6 border border-gray-700 shadow-2xl md:col-span-2 flex flex-col justify-between">
+                <div>
+                    <span class="text-xs font-bold tracking-wider uppercase text-emerald-400">03 / LEVER RULE</span>
+                    <h3 class="text-lg font-bold text-gray-300 mt-1">该区域位置的相成分（质量分数比例）</h3>
+                </div>
+                
+                <div class="my-6 space-y-4" id="lever_container">
+                    </div>
+
+                <div class="border-t border-gray-700 pt-3 text-xs text-gray-400 font-mono bg-gray-900/30 p-2.5 rounded-lg" id="lever_formula">
+                    计算公式: --
+                </div>
+            </div>
+
+            <div class="bg-gray-800 rounded-2xl p-6 border border-gray-700 shadow-2xl md:col-span-2 flex flex-col justify-between">
+                <div>
+                    <span class="text-xs font-bold tracking-wider uppercase text-amber-400">04 / MECHANICAL PROPERTIES</span>
+                    <h3 class="text-lg font-bold text-gray-300 mt-1">该区域位置钢可能的力学性能预测</h3>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 my-4">
+                    <div class="bg-gray-900/60 p-4 rounded-xl border border-gray-700/50">
+                        <div class="text-xs text-gray-400 font-medium mb-1">估计降伏强度 (\(\sigma_s\))</div>
+                        <div class="text-3xl font-black text-amber-400 font-mono"><span id="sigma_s">-</span> <span class="text-sm font-normal text-gray-400">MPa</span></div>
+                    </div>
+                    <div class="bg-gray-900/60 p-4 rounded-xl border border-gray-700/50">
+                        <div class="text-xs text-gray-400 font-medium mb-1">估计抗拉强度 (\(\sigma_b\))</div>
+                        <div class="text-3xl font-black text-red-400 font-mono"><span id="sigma_b">-</span> <span class="text-sm font-normal text-gray-400">MPa</span></div>
+                    </div>
+                </div>
+                <div class="text-[11px] text-gray-500">
+                    *预测基于室温下铁素体与珠光体的面积分数组织进行线性经验估算，仅供碳素钢 (\(C < 2.11\%\)) 退火或平衡状态下参考。
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <footer class="bg-gray-900 text-center py-4 text-xs text-gray-600 border-t border-gray-800 tracking-wider">
+        Fe-C Balance Diagram Web Tool &copy; 2026 Build via Vibe Coding.
+    </footer>
+
+    <script>
+        const c0Slide = document.getElementById('c0_slide');
+        const c0Num = document.getElementById('c0_num');
+        const tSlide = document.getElementById('t_slide');
+        const tNum = document.getElementById('t_num');
+
+        function initInputs() {
+            c0Slide.addEventListener('input', (e) => { c0Num.value = e.target.value; calculate(); });
+            c0Num.addEventListener('input', (e) => { c0Slide.value = e.target.value; calculate(); });
+            tSlide.addEventListener('input', (e) => { tNum.value = e.target.value; calculate(); });
+            tNum.addEventListener('input', (e) => { tSlide.value = e.target.value; calculate(); });
+        }
+
+        function calculate() {
+            const C0 = parseFloat(c0Num.value);
+            const T = parseFloat(tNum.value);
+
+            document.getElementById('coord_lbl').innerText = `C: ${C0.toFixed(3)}%, T: ${T}°C`;
+
+            // 计算各临界点的温度依赖特征线
+            let C_A3 = 0;
+            if (T >= 727 && T <= 912) {
+                C_A3 = 0.77 * (912 - T) / (912 - 727);
+            }
+
+            let C_Acm = 0.77;
+            if (T >= 727 && T <= 1148) {
+                C_Acm = 0.77 + (2.11 - 0.77) * (T - 727) / (1148 - 727);
+            }
+
+            let C_GP = 0;
+            if (T >= 727 && T <= 912) {
+                C_GP = 0.0218 * (912 - T) / (912 - 727);
+            }
+
+            let C_PQ = 0.0008;
+            if (T < 727) {
+                C_PQ = 0.0008 + (0.0218 - 0.0008) * (T - 20) / (727 - 20);
+                if(C_PQ < 0.0008) C_PQ = 0.0008;
+            }
+
+            let regionName = "";
+            let regionDesc = "";
+            let compositions = [];
+            let weights = [];
+            let formulaText = "单相区不适用杠杆定律";
+
+            // 状态域解算
+            if (T > 1148) {
+                regionName = "液相区 (Liquid)";
+                regionDesc = "金属完全处于熔融液体状态。";
+                compositions = [{ name: "液相成分 \\(C_L\\)", val: C0 }];
+                weights = [{ name: "液相 (Liquid)", pct: 100, color: "bg-blue-500" }];
+            } 
+            else if (T >= 727 && T <= 1148) {
+                if (C0 < C_GP) {
+                    regionName = "\\(\\alpha\\)-铁素体區";
+                    regionDesc = "碳在 \\(\\alpha\\)-Fe 中的间隙固溶体。";
+                    compositions = [{ name: "铁素体成分 \\(C_\\alpha\\)", val: C0 }];
+                    weights = [{ name: "\\alpha\\)-铁素体", pct: 100, color: "bg-emerald-500" }];
+                } 
+                else if (C0 >= C_GP && C0 < C_A3) {
+                    regionName = "\\(\\alpha\\)-铁素体 + \\(\\gamma\\)-奥氏体";
+                    regionDesc = "两相共存区（属于间隙固溶体共存状态）。";
+                    
+                    let c_left = C_GP;
+                    let c_right = C_A3;
+                    let w_right = (c_right - c_left) > 0 ? ((C0 - c_left) / (c_right - c_left)) * 100 : 100;
+                    let w_left = 100 - w_right;
+
+                    compositions = [{ name: "铁素体固溶极限 \\(C_\\alpha\\)", val: c_left }, { name: "奥氏体固溶极限 \\(C_\\gamma\\)", val: c_right }];
+                    weights = [
+                        { name: "\\(\\alpha\\)-铁素体 (Ferrite)", pct: w_left, color: "bg-emerald-500" },
+                        { name: "\\(\\gamma\\)-奥氏体 (Austenite)", pct: w_right, color: "bg-orange-500" }
+                    ];
+                    formulaText = `W_{\\alpha} = \\frac{C_\\gamma - C_0}{C_\\gamma - C_\\alpha} = \\frac{${c_right.toFixed(3)} - ${C0.toFixed(3)}}{${c_right.toFixed(3)} - ${c_left.toFixed(3)}}`;
+                } 
+                else if (C0 >= C_A3 && C0 <= C_Acm) {
+                    regionName = "\\(\\gamma\\)-奥氏体區";
+                    regionDesc = "碳在 \\(\\gamma\\)-Fe 中的间隙固溶体。";
+                    compositions = [{ name: "奥氏体成分 \\(C_\\gamma\\)", val: C0 }];
+                    weights = [{ name: "\\(\\gamma\\)-奥氏体 (Austenite)", pct: 100, color: "bg-orange-500" }];
+                } 
+                else {
+                    regionName = "\\(\\gamma\\)-奥氏体 + \\(\\text{Fe}_3\\text{C}\\)";
+                    regionDesc = "奥氏体固溶体与渗碳体金属化合物共存。";
+                    
+                    let c_left = C_Acm;
+                    let c_right = 6.67;
+                    let w_right = ((C0 - c_left) / (c_right - c_left)) * 100;
+                    let w_left = 100 - w_right;
+
+                    compositions = [{ name: "奥氏体固溶极限 \\(C_\\gamma\\)", val: c_left }, { name: "渗碳体碳含量 \\(C_{\\text{Fe}_3\\text{C}}\\)", val: c_right }];
+                    weights = [
+                        { name: "\\(\\gamma\\)-奥氏体 (Austenite)", pct: w_left, color: "bg-orange-500" },
+                        { name: "渗碳体 (\\(\\text{Fe}_3\\text{C}\\))", pct: w_right, color: "bg-red-500" }
+                    ];
+                    formulaText = `W_{\\gamma} = \\frac{6.67 - C_0}{6.67 - C_\\gamma} = \\frac{6.67 - ${C0.toFixed(3)}}{6.67 - ${c_left.toFixed(3)}}`;
+                }
+            } 
+            else {
+                if (C0 < C_PQ) {
+                    regionName = "\\(\\alpha\\)-铁素体區 (室温态)";
+                    regionDesc = "单相间隙固溶体（含碳量极低）。";
+                    compositions = [{ name: "铁素体成分 \\(C_\\alpha\\)", val: C0 }];
+                    weights = [{ name: "\\alpha\\)-铁素体", pct: 100, color: "bg-emerald-500" }];
+                } 
+                else {
+                    regionName = "\\(\\alpha\\)-铁素体 + \\(\\text{Fe}_3\\text{C}\\)";
+                    regionDesc = "室温平衡组织（平衡状态下的铁素体与渗碳体共存区）。";
+                    
+                    let c_left = C_PQ;
+                    let c_right = 6.67;
+                    let w_right = ((C0 - c_left) / (6.67 - c_left)) * 100;
+                    let w_left = 100 - w_right;
+
+                    compositions = [{ name: "铁素体成分 \\(C_\\alpha\\)", val: c_left }, { name: "渗碳体化合物成分 \\(C_{\\text{Fe}_3\\text{C}}\\)", val: 6.67 }];
+                    weights = [
+                        { name: "\\(\\alpha\\)-铁素体 (Ferrite)", pct: w_left, color: "bg-emerald-500" },
+                        { name: "渗碳体 (\\(\\text{Fe}_3\\text{C}\\))", pct: w_right, color: "bg-red-500" }
+                    ];
+                    formulaText = `W_{\\alpha} = \\frac{6.67 - C_0}{6.67 - C_\\alpha} = \\frac{6.67 - ${C0.toFixed(3)}}{6.67 - ${c_left.toFixed(4)}}`;
+                }
+            }
+
+            // 渲染页面数据
+            document.getElementById('phase_name').innerHTML = regionName;
+            document.getElementById('phase_desc').innerText = regionDesc;
+
+            let compHtml = "";
+            compositions.forEach(item => {
+                compHtml += `
+                    <div class="flex justify-between items-center border-b border-gray-700/50 py-2">
+                        <span class="text-gray-400 font-semibold">${item.name}:</span>
+                        <span class="text-purple-400 font-bold font-mono text-base">${item.val.toFixed(4)} %</span>
+                    </div>`;
+            });
+            document.getElementById('comp_list').innerHTML = compHtml;
+
+            let leverHtml = "";
+            weights.forEach(w => {
+                leverHtml += `
+                    <div class="mb-2">
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-gray-300 font-semibold">${w.name}</span>
+                            <span class="font-bold text-emerald-400 font-mono text-sm">${w.pct.toFixed(1)}%</span>
+                        </div>
+                        <div class="w-full bg-gray-700 rounded-full h-3 overflow-hidden shadow-inner">
+                            <div class="${w.color} h-3 rounded-full transition-all duration-300" style="width: ${w.pct}%"></div>
+                        </div>
+                    </div>`;
+            });
+            document.getElementById('lever_container').innerHTML = leverHtml;
+            document.getElementById('lever_formula').innerHTML = "计算公式: \\(" + formulaText + "\\)";
+
+            // 机械性能预测
+            if (C0 <= 2.11) {
+                let sigma_s = 0;
+                let sigma_b = 0;
+
+                if (C0 <= 0.77) {
+                    let P_fraction = C0 / 0.77;
+                    let F_fraction = 1 - P_fraction;
+                    sigma_s = 120 * F_fraction + 420 * P_fraction;
+                    sigma_b = 230 * F_fraction + 750 * P_fraction;
+                } else {
+                    let factor = (2.11 - C0) / (2.11 - 0.77);
+                    sigma_s = 420; 
+                    sigma_b = 750 * factor + 550 * (1 - factor); 
+                }
+
+                document.getElementById('sigma_s').innerText = Math.round(sigma_s);
+                document.getElementById('sigma_b').innerText = Math.round(sigma_b);
+            } else {
+                document.getElementById('sigma_s').innerText = "N/A (进入铸铁范围)";
+                document.getElementById('sigma_b').innerText = "N/A (进入铸铁范围)";
+            }
+
+            // 让 MathJax 异步更新重新排版生成的公式
+            if (window.MathJax && window.MathJax.typesetPromise) {
+                window.MathJax.typesetPromise();
+            }
+        }
+
+        initInputs();
+        calculate();
+    </script>
+</body>
+</html>
